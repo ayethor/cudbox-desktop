@@ -310,12 +310,26 @@ fn main() -> wry::Result<()> {
     }
 
     // Диск поднимаем сами, если человек попросил держать его поднятым.
+    // Если же он вошёл, а диск ещё не настроен — настраиваем (rclone, ключ
+    // только на файлы, настройка) и поднимаем: программу ставят ради диска.
     {
         let cfg = drive::Config::load();
         if cfg.enabled && cfg.ready() && !drive::mounted(&cfg.letter) {
             std::thread::spawn(move || {
                 let _ = drive::mount(&cfg);
             });
+        } else if !cfg.ready() {
+            let session = session::Session::load();
+            if session.live() {
+                std::thread::spawn(move || {
+                    if drive::auto_setup(&session).is_ok() {
+                        let cfg = drive::Config::load();
+                        if cfg.enabled && cfg.ready() && !drive::mounted(&cfg.letter) {
+                            let _ = drive::mount(&cfg);
+                        }
+                    }
+                });
+            }
         }
     }
 
@@ -963,6 +977,17 @@ fn run(
         "app.remember" => match (arg("token"), arg("api")) {
             (Some(token), Some(api)) if auth::native_token(&token) => {
                 engine.remember(token, api, arg("email").unwrap_or_default());
+                // Вошедшему диску не нужно ждать страницы «Диск»: настраиваем и
+                // поднимаем его в фоне, если ещё не настроен.
+                let session = session::Session::load();
+                std::thread::spawn(move || {
+                    if drive::auto_setup(&session).is_ok() {
+                        let cfg = drive::Config::load();
+                        if cfg.enabled && cfg.ready() && !drive::mounted(&cfg.letter) {
+                            let _ = drive::mount(&cfg);
+                        }
+                    }
+                });
                 Ok(json!(true))
             }
             _ => Err("пропуск не передали".into()),

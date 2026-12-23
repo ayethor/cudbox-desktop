@@ -375,6 +375,94 @@ pub fn mount(cfg: &Config) -> Result<(), String> {
     Ok(())
 }
 
+/// Сам настраивает диск, если человек вошёл, а диск ещё не настроен.
+///
+/// Страница «Диск» умеет то же самое руками (скачать помощника, выпустить
+/// ключ, нажать «Поднять»), но программу ставят ради диска, и человек не
+/// должен искать страницу, чтобы получить то, за чем пришёл. Всё, что можно
+/// сделать без его участия, делается здесь: rclone, ключ только на файлы,
+/// настройка и монтирование.
+pub fn auto_setup(session: &crate::session::Session) -> Result<(), String> {
+    if !session.live() {
+        return Err("программа не вошла в аккаунт".into());
+    }
+    let mut cfg = Config::load();
+    if cfg.ready() {
+        return Ok(());
+    }
+    if !rclone() {
+        fetch_rclone()?;
+    }
+    let api = session.api.trim_end_matches('/');
+    let token = session.token.as_str();
+    let me: serde_json::Value = ureq::get(&format!("{api}/v1/me"))
+        .header("authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| format!("сервер не ответил: {e}"))?
+        .body_mut()
+        .read_json()
+        .map_err(|e| format!("ответ сервера непонятен: {e}"))?;
+    let bucket = me
+        .pointer("/disk/slug")
+        .and_then(|v| v.as_str())
+        .unwrap_or("disk")
+        .to_string();
+    let allowance = me
+        .pointer("/usage/storage/allowanceBytes")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let addon = me
+        .pointer("/usage/storage/addonBytes")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let used = me
+        .pointer("/usage/storage/usedBytes")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let free = allowance.saturating_add(addon).saturating_sub(used);
+
+    let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "pc".into());
+    let body = serde_json::json!({
+        "name": format!("Диск {} · {}", cfg.letter, host),
+        "perms": ["file.read", "file.write", "file.delete"],
+    });
+    let made: serde_json::Value = ureq::post(&format!("{api}/v1/keys"))
+        .header("authorization", &format!("Bearer {token}"))
+        .header("content-type", "application/json")
+        .send_json(&body)
+        .map_err(|e| format!("сервер не выдал ключ: {e}"))?
+        .body_mut()
+        .read_json()
+        .map_err(|e| format!("ответ сервера непонятен: {e}"))?;
+    let s3 = made.get("s3").ok_or("сервер не выдал доступ к S3")?;
+    let access_key = s3
+        .get("accessKeyId")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let secret_key = s3
+        .get("secretAccessKey")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let endpoint = s3
+        .get("endpoint")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if access_key.is_empty() || secret_key.is_empty() {
+        return Err("сервер вернул пустой доступ к S3".into());
+    }
+    cfg.enabled = true;
+    cfg.access_key = access_key;
+    cfg.secret_key = secret_key;
+    cfg.endpoint = endpoint;
+    cfg.bucket = bucket;
+    cfg.free_bytes = free;
+    cfg.save()?;
+    Ok(())
+}
+
 /// Где записан номер нашего помощника.
 ///
 /// На диске, а не только в памяти: программу перезапускают, а поднятый диск
