@@ -19,17 +19,22 @@
 use std::path::PathBuf;
 
 /// Where new installations put their files.
-pub const DIR_NAME: &str = "CudDrive";
+pub const DIR_NAME: &str = "CudBox";
 
 /// Where installations from before the rename put theirs.
 pub const LEGACY_DIR_NAME: &str = "CloudMi";
 
+/// All names an existing installation may have used, newest legacy first.
+pub const LEGACY_DIR_NAMES: [&str; 2] = ["CloudMi", "CudDrive"];
+
 /// The per-user directory, preferring the one an existing install already uses.
 pub fn app_dir() -> Option<PathBuf> {
     let base = dirs::config_dir()?;
-    let legacy = base.join(LEGACY_DIR_NAME);
-    if legacy.is_dir() {
-        return Some(legacy);
+    for name in LEGACY_DIR_NAMES {
+        let legacy = base.join(name);
+        if legacy.is_dir() {
+            return Some(legacy);
+        }
     }
     Some(base.join(DIR_NAME))
 }

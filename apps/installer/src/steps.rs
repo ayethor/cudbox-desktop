@@ -16,8 +16,8 @@ use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
 /// Как нас зовут в списке установленных программ и в реестре.
-pub const APP: &str = "CudDrive";
-const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CudDrive";
+pub const APP: &str = "CudBox";
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CudBox";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
 /// Что человек выбрал на первом экране.
@@ -58,11 +58,11 @@ pub fn lay_out(to: &Path) -> Result<(), String> {
     std::fs::create_dir_all(to.join("Assets"))
         .map_err(|e| format!("не удалось создать папку: {e}"))?;
 
-    write(&to.join("cuddrive.exe"), crate::PAYLOAD_EXE)?;
-    write(&to.join("cuddrive_shell.dll"), crate::PAYLOAD_DLL)?;
+    write(&to.join("cudbox.exe"), crate::PAYLOAD_EXE)?;
+    write(&to.join("cudbox_shell.dll"), crate::PAYLOAD_DLL)?;
     write(&to.join("AppxManifest.xml"), crate::PAYLOAD_MANIFEST)?;
-    write(&to.join("CudDrive.msix"), crate::PAYLOAD_MSIX)?;
-    write(&to.join("cuddrive.cer"), crate::PAYLOAD_CERT)?;
+    write(&to.join("CudBox.msix"), crate::PAYLOAD_MSIX)?;
+    write(&to.join("cudbox.cer"), crate::PAYLOAD_CERT)?;
     write(&to.join("Assets").join("Square44x44Logo.png"), crate::PAYLOAD_LOGO44)?;
     write(&to.join("Assets").join("Square150x150Logo.png"), crate::PAYLOAD_LOGO150)?;
     write(&to.join("Assets").join("StoreLogo.png"), crate::PAYLOAD_LOGO50)?;
@@ -167,7 +167,7 @@ pub fn register(to: &Path, version: &str) -> Result<(), String> {
     put("DisplayName", "CudBox").ok();
     put("DisplayVersion", version).ok();
     put("Publisher", "CudBox").ok();
-    put("DisplayIcon", &to.join("cuddrive.exe").display().to_string()).ok();
+    put("DisplayIcon", &to.join("cudbox.exe").display().to_string()).ok();
     put("InstallLocation", &to.display().to_string()).ok();
     put(
         "UninstallString",
@@ -193,8 +193,8 @@ pub fn register(to: &Path, version: &str) -> Result<(), String> {
 /// Отказ ничего не ломает. Пункт останется в «Показать дополнительные
 /// параметры», куда программа пишет себя сама при каждом запуске.
 pub fn menu(to: &Path) -> Result<(), String> {
-    let cert = to.join("cuddrive.cer");
-    let msix = to.join("CudDrive.msix");
+    let cert = to.join("cudbox.cer");
+    let msix = to.join("CudBox.msix");
 
     /*
       Права спрашиваем, только если они правда нужны.
@@ -227,7 +227,7 @@ pub fn menu(to: &Path) -> Result<(), String> {
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            "Get-AppxPackage -Name 'CudDrive.ShellMenu' | Remove-AppxPackage",
+            "Get-AppxPackage -Name 'CudBox.ShellMenu' | Remove-AppxPackage; Get-AppxPackage -Name 'CudDrive.ShellMenu' | Remove-AppxPackage",
         ],
     );
 
@@ -306,6 +306,7 @@ fn kill_our_rclone() {
     let Some(local) = dirs::data_local_dir() else { return };
     let candidates = [
         local.join("CloudMi").join("drive").join("rclone.pid"),
+        local.join("cudbox").join("rclone.pid"),
         local.join("cuddrive").join("rclone.pid"),
         local.join("cloudmi").join("rclone.pid"),
     ];
@@ -339,6 +340,55 @@ fn pid_is_rclone(pid: u32) -> bool {
     }
 }
 
+/// Убирает следы прежнего имени CudDrive, чтобы после обновления в системе
+/// не осталось двух программ с разными названиями и ярлыками.
+pub fn retire_old() {
+    let _ = run_hidden("taskkill", &["/IM", "cuddrive.exe", "/F"]);
+    let _ = run_hidden("taskkill", &["/IM", "cloudmi.exe", "/F"]);
+    kill_our_rclone();
+    std::thread::sleep(std::time::Duration::from_millis(600));
+
+    let _ = run_hidden(
+        "powershell",
+        &[
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Get-AppxPackage -Name 'CudDrive.ShellMenu' | Remove-AppxPackage",
+        ],
+    );
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    if let Ok(key) = hkcu.open_subkey_with_flags(RUN_KEY, winreg::enums::KEY_ALL_ACCESS) {
+        let _ = key.delete_value("CudDrive");
+        let _ = key.delete_value("CloudMi");
+    }
+    let _ = hkcu.delete_subkey_all(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CudDrive");
+    let _ = hkcu.delete_subkey_all(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudMi");
+    for name in ["CudDrive", "CloudMi"] {
+        let _ = hkcu.delete_subkey_all(format!(r"Software\Classes\*\shell\{name}"));
+        let _ = hkcu.delete_subkey_all(format!(r"Software\Classes\Directory\shell\{name}"));
+        let _ = hkcu.delete_subkey_all(format!(r"Software\{name}"));
+    }
+
+    for old in ["CudDrive", "CloudMi"] {
+        let _ = std::fs::remove_file(
+            dirs::data_dir()
+                .unwrap_or_default()
+                .join(r"Microsoft\Windows\Start Menu\Programs")
+                .join(format!("{old}.lnk")),
+        );
+        let _ = std::fs::remove_file(
+            dirs::desktop_dir()
+                .unwrap_or_default()
+                .join(format!("{old}.lnk")),
+        );
+        if let Some(local) = dirs::data_local_dir() {
+            let _ = std::fs::remove_dir_all(local.join("Programs").join(old));
+        }
+    }
+}
+
 pub fn remove_all() -> Result<(), String> {
     let to = home();
 
@@ -364,6 +414,7 @@ pub fn remove_all() -> Result<(), String> {
 
     // Программу останавливаем до того, как трогать её файлы: занятый файл не
     // удаляется, и удаление тихо оставило бы половину.
+    let _ = run_hidden("taskkill", &["/IM", "cudbox.exe", "/F"]);
     let _ = run_hidden("taskkill", &["/IM", "cuddrive.exe", "/F"]);
     kill_our_rclone();
     std::thread::sleep(std::time::Duration::from_millis(800));
@@ -374,7 +425,7 @@ pub fn remove_all() -> Result<(), String> {
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            "Get-AppxPackage -Name 'CudDrive.ShellMenu' | Remove-AppxPackage",
+            "Get-AppxPackage -Name 'CudBox.ShellMenu' | Remove-AppxPackage; Get-AppxPackage -Name 'CudDrive.ShellMenu' | Remove-AppxPackage",
         ],
     );
 
@@ -404,15 +455,34 @@ pub fn remove_all() -> Result<(), String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     if let Ok(key) = hkcu.open_subkey_with_flags(RUN_KEY, winreg::enums::KEY_ALL_ACCESS) {
         let _ = key.delete_value(APP);
+        let _ = key.delete_value("CudDrive");
+        let _ = key.delete_value("CloudMi");
     }
     let _ = hkcu.delete_subkey_all(UNINSTALL_KEY);
+    let _ = hkcu.delete_subkey_all(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CudDrive");
+    let _ = hkcu.delete_subkey_all(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudMi");
     // Пункт в старом меню программа заводит сама — убираем его тем же ключом.
-    let _ = hkcu.delete_subkey_all(r"Software\Classes\*\shell\CudDrive");
-    let _ = hkcu.delete_subkey_all(r"Software\Classes\Directory\shell\CudDrive");
-    let _ = hkcu.delete_subkey_all(r"Software\CudDrive");
+    for name in ["CudBox", "CudDrive", "CloudMi"] {
+        let _ = hkcu.delete_subkey_all(format!(r"Software\Classes\*\shell\{name}"));
+        let _ = hkcu.delete_subkey_all(format!(r"Software\Classes\Directory\shell\{name}"));
+        let _ = hkcu.delete_subkey_all(format!(r"Software\{name}"));
+    }
 
     let _ = std::fs::remove_file(start_menu());
     let _ = std::fs::remove_file(desktop_link());
+    for old in ["CudDrive", "CloudMi"] {
+        let _ = std::fs::remove_file(
+            dirs::data_dir()
+                .unwrap_or_default()
+                .join(r"Microsoft\Windows\Start Menu\Programs")
+                .join(format!("{old}.lnk")),
+        );
+        let _ = std::fs::remove_file(
+            dirs::desktop_dir()
+                .unwrap_or_default()
+                .join(format!("{old}.lnk")),
+        );
+    }
 
     /*
       Настройки и пропуск оставляем.

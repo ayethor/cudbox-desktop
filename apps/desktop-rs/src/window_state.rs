@@ -25,14 +25,26 @@ impl Default for WindowState {
 }
 
 fn path() -> Option<PathBuf> {
-    let dir = dirs::data_local_dir()?.join("CudDrive");
+    let base = dirs::data_local_dir()?;
+    let dir = base.join("CudBox");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir.join("window.json"))
 }
 
+fn legacy_path() -> Option<PathBuf> {
+    let base = dirs::data_local_dir()?;
+    for name in ["CudDrive", "CloudMi"] {
+        let p = base.join(name).join("window.json");
+        if p.exists() {
+            return Some(p);
+        }
+    }
+    None
+}
+
 impl WindowState {
     pub fn load() -> Self {
-        let Some(p) = path() else {
+        let Some(p) = path().or_else(legacy_path) else {
             return Self::default();
         };
         let Ok(raw) = std::fs::read_to_string(p) else {

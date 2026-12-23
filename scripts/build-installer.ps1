@@ -24,7 +24,7 @@
 [CmdletBinding()]
 param(
   # Оставлено для совместимости: пароль к выгруженному .pfx.
-  [string]$Password = 'cuddrive-local',
+  [string]$Password = 'cudbox-local',
   # Купленный сертификат. Либо указать его отпечаток в хранилище, либо сам .pfx.
   [string]$Thumbprint,
   [string]$Pfx,
@@ -81,7 +81,7 @@ function RunCheck($file, $arguments, $where) {
     Pop-Location
   }
 }
-$work = Join-Path $env:LOCALAPPDATA 'CudDrive\build'
+$work = Join-Path $env:LOCALAPPDATA 'CudBox\build'
 $payload = Join-Path $root 'apps\installer\payload'
 New-Item -ItemType Directory -Force -Path $work, $payload, "$payload\Assets" | Out-Null
 
@@ -122,12 +122,12 @@ Copy-Item "$root\apps\desktop-rs\target\menu\Assets\*" "$slim\Assets\" -Force
   Инструменты кладём в простую временную папку, а не рядом с остальной сборкой.
 
   Выяснилось опытом: те же самые файлы, распакованные в
-  %LOCALAPPDATA%\CudDrive\build\sdk, отказывались запускаться с ошибкой
+  %LOCALAPPDATA%\CudBox\build\sdk, отказывались запускаться с ошибкой
   «side-by-side configuration is incorrect», а скопированные оттуда в %TEMP%
   работали. Побайтово одинаковые, дерево одинаковое — дело в самой папке.
   Разбираться в чужой беде дольше, чем обойти её одной строкой.
 #>
-$bin = Join-Path $env:TEMP 'cuddrive-sdk'
+$bin = Join-Path $env:TEMP 'cudbox-sdk'
 if (-not (Test-Path "$bin\makeappx.exe")) {
   Step 'Скачиваем инструменты упаковки Microsoft'
   $idx = Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/index.json'
@@ -165,10 +165,10 @@ if ($Thumbprint) {
   if (-not $signer) { throw "Сертификат $Thumbprint не найден в Cert:\CurrentUser\My" }
 } else {
   $signer = Get-ChildItem Cert:\CurrentUser\My |
-    Where-Object { $_.Subject -eq 'CN=CudDrive' -and $_.NotAfter -gt (Get-Date) } |
+    Where-Object { $_.Subject -eq 'CN=CudBox' -and $_.NotAfter -gt (Get-Date) } |
     Select-Object -First 1
   if (-not $signer) {
-    $signer = New-SelfSignedCertificate -Type Custom -Subject 'CN=CudDrive' `
+    $signer = New-SelfSignedCertificate -Type Custom -Subject 'CN=CudBox' `
       -KeyUsage DigitalSignature -FriendlyName 'CudBox' `
       -CertStoreLocation 'Cert:\CurrentUser\My' `
       -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}Subject Type:End Entity') `
@@ -197,12 +197,12 @@ $pfx = Join-Path $work 'signer.pfx'
 $secret = ConvertTo-SecureString -String $Password -Force -AsPlainText
 Export-PfxCertificate -Cert "Cert:\CurrentUser\My\$($signer.Thumbprint)" -FilePath $pfx -Password $secret | Out-Null
 # В начинку едет именно этот сертификат: им установщик вносит доверие в TrustedPeople.
-Export-Certificate -Cert "Cert:\CurrentUser\My\$($signer.Thumbprint)" -FilePath "$payload\cuddrive.cer" | Out-Null
+Export-Certificate -Cert "Cert:\CurrentUser\My\$($signer.Thumbprint)" -FilePath "$payload\cudbox.cer" | Out-Null
 $signFile = $sign + @('/f', $pfx, '/p', $Password)
 
 Step 'Подписываем пакет'
 # Субъект обязан совпасть с Publisher в манифесте символ в символ.
-$msix = Join-Path $work 'CudDrive.msix'
+$msix = Join-Path $work 'CudBox.msix'
 Remove-Item $msix -Force -ErrorAction SilentlyContinue
 # /nv — без проверки: у разреженного пакета объявленной программы внутри нет
 # по замыслу, а проверка требует, чтобы она лежала в самом пакете.
@@ -211,10 +211,10 @@ Run "$bin\signtool.exe" ($signFile + @($msix)) $root
 
 # ---------------------------------------------------------- начинка ---------
 Step 'Складываем начинку'
-Copy-Item "$root\apps\desktop-rs\target\release\cuddrive.exe" "$payload\cuddrive.exe" -Force
-Copy-Item "$root\apps\shell-ext\target\release\cuddrive_shell.dll" "$payload\cuddrive_shell.dll" -Force
+Copy-Item "$root\apps\desktop-rs\target\release\cudbox.exe" "$payload\cudbox.exe" -Force
+Copy-Item "$root\apps\shell-ext\target\release\cudbox_shell.dll" "$payload\cudbox_shell.dll" -Force
 Copy-Item "$root\packaging\msix\AppxManifest.xml" "$payload\AppxManifest.xml" -Force
-Copy-Item $msix "$payload\CudDrive.msix" -Force
+Copy-Item $msix "$payload\CudBox.msix" -Force
 Copy-Item "$slim\Assets\*" "$payload\Assets\" -Force
 
 Step 'Собираем установщик'

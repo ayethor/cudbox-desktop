@@ -1,5 +1,5 @@
 [package]
-name = "cuddrive"
+name = "cudbox"
 version = "0.1.0"
 edition = "2021"
 description = "CudBox — облачный диск"

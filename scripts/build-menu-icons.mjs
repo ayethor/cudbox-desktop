@@ -102,8 +102,8 @@ for (const [name, svg] of Object.entries(GLYPHS)) {
 }
 
 // Знак самого CudBox для корневого пункта — тот же, что у программы.
-const mark = await readFile(join(root, 'apps/desktop-rs/assets/cuddrive.ico'))
-await writeFile(join(out, 'cuddrive.ico'), mark)
+const mark = await readFile(join(root, 'apps/desktop-rs/assets/cudbox.ico'))
+await writeFile(join(out, 'cudbox.ico'), mark)
 
 /*
   Список ресурсов для сборки.
@@ -114,7 +114,7 @@ await writeFile(join(out, 'cuddrive.ico'), mark)
 */
 const RC = [
   '// Собирается scripts/build-menu-icons.mjs — руками не править.',
-  '1 ICON "cuddrive.ico"',
+  '1 ICON "cudbox.ico"',
   '2 ICON "menu-upload.ico"',
   '3 ICON "menu-link.ico"',
   '4 ICON "menu-sync.ico"',

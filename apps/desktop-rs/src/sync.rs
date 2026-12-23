@@ -186,7 +186,7 @@ pub struct Scan {
 }
 
 fn config_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("CudDrive").join("sync.json"))
+    crate::paths::in_app_dir("sync.json")
 }
 
 impl Config {

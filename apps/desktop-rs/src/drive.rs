@@ -262,7 +262,7 @@ fn write_conf(cfg: &Config) -> Result<PathBuf, String> {
       строки rclone ходит по несуществующему адресу и получает отказ имени.
     */
     let text = format!(
-        "[cuddrive]\n\
+        "[cudbox]\n\
          type = s3\n\
          provider = Other\n\
          endpoint = {}\n\
@@ -327,7 +327,7 @@ pub fn mount(cfg: &Config) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     let child = std::process::Command::new(&rclone)
         .arg("mount")
-        .arg(format!("cuddrive:{}", cfg.bucket))
+        .arg(format!("cudbox:{}", cfg.bucket))
         .arg(format!("{}:", cfg.letter))
         .arg("--config")
         .arg(&conf)

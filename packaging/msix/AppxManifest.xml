@@ -28,8 +28,8 @@
   IgnorableNamespaces="uap uap10 desktop4 desktop5 com rescap">
 
   <Identity
-    Name="CudDrive.ShellMenu"
-    Publisher="CN=CudDrive"
+    Name="CudBox.ShellMenu"
+    Publisher="CN=CudBox"
     Version="1.0.0.0"
     ProcessorArchitecture="x64" />
 
@@ -55,8 +55,8 @@
 
   <Applications>
     <Application
-      Id="CudDrive"
-      Executable="cuddrive.exe"
+      Id="CudBox"
+      Executable="cudbox.exe"
       uap10:TrustLevel="mediumIL"
       uap10:RuntimeBehavior="win32App">
 
@@ -79,7 +79,7 @@
             <com:SurrogateServer DisplayName="CudBox Shell">
               <com:Class
                 Id="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11"
-                Path="cuddrive_shell.dll"
+                Path="cudbox_shell.dll"
                 ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
@@ -94,10 +94,10 @@
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
-              <desktop5:Verb Id="CudDriveFile" Clsid="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11" />
+              <desktop5:Verb Id="CudBoxFile" Clsid="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11" />
             </desktop5:ItemType>
             <desktop5:ItemType Type="Directory">
-              <desktop5:Verb Id="CudDriveDir" Clsid="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11" />
+              <desktop5:Verb Id="CudBoxDir" Clsid="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>

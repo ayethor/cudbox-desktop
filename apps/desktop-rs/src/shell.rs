@@ -66,7 +66,7 @@ const ITEMS: [(&str, &str, &str, bool); 4] = [
 const SHAPE: u32 = 4;
 
 fn base(root: &str) -> String {
-    format!(r"Software\Classes\{root}\shell\CudDrive")
+    format!(r"Software\Classes\{root}\shell\CudBox")
 }
 
 /// Тот же путь под старым именем.
@@ -74,9 +74,14 @@ fn base(root: &str) -> String {
 /// Существует только чтобы `install()` мог удалить его. Проводник читает всё
 /// дерево `shell`, поэтому старая запись не исчезает сама: без явного удаления
 /// человек, у которого меню уже стояло, получил бы два пункта — «CudBox» и
-/// «CloudMi», — и второй звал бы тот же `.exe`. Похоже на поломку, а на
+/// «CudDrive», — и второй звал бы тот же `.exe`. Похоже на поломку, а на
 /// самом деле это след переименования, который никто не убрал.
 fn legacy_base(root: &str) -> String {
+    format!(r"Software\Classes\{root}\shell\CudDrive")
+}
+
+/// Ещё более старое имя — тоже убираем.
+fn legacy_cloudmi_base(root: &str) -> String {
     format!(r"Software\Classes\{root}\shell\CloudMi")
 }
 
@@ -97,6 +102,7 @@ pub fn install() -> Result<(), String> {
           у остальных — нет, и отсутствие ключа здесь не повод не ставить меню.
         */
         let _ = hkcu.delete_subkey_all(legacy_base(root));
+        let _ = hkcu.delete_subkey_all(legacy_cloudmi_base(root));
 
         let (key, _) = hkcu
             .create_subkey(base(root))
@@ -126,7 +132,7 @@ pub fn install() -> Result<(), String> {
         key.set_value("SubCommands", &"").map_err(err)?;
         // Чем эта запись оставлена. По ней следующая версия поймёт, что пора
         // переписать, — см. `SHAPE`.
-        key.set_value("CudDriveShape", &SHAPE).map_err(err)?;
+        key.set_value("CudBoxShape", &SHAPE).map_err(err)?;
 
         for (order, label, verb, for_dirs) in ITEMS {
             if root == "Directory" && !for_dirs {
@@ -168,12 +174,13 @@ pub fn remember_self() {
         return;
     };
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    if let Ok((me, _)) = hkcu.create_subkey(r"Software\CudDrive") {
+    if let Ok((me, _)) = hkcu.create_subkey(r"Software\CudBox") {
         let _ = me.set_value("ExePath", &exe.to_string_lossy().to_string());
     }
     // Старая запись удаляется, а не переписывается: читает её установленный
     // пакет, и если новой ещё нет — он возьмёт путь из старой, то есть из
     // удалённой установки. Не найти ничего лучше, чем не найти.
+    let _ = hkcu.delete_subkey(r"Software\CudDrive");
     let _ = hkcu.delete_subkey(r"Software\CloudMi");
 }
 
@@ -186,6 +193,7 @@ pub fn uninstall() -> Result<(), String> {
         // И под старым именем: выключение меню должно убирать то, что человек
         // видит, а не то, на что смотрит этот код.
         let _ = hkcu.delete_subkey_all(legacy_base(root));
+        let _ = hkcu.delete_subkey_all(legacy_cloudmi_base(root));
     }
     Ok(())
 }
@@ -225,7 +233,7 @@ pub fn installed() -> bool {
     let shape_ok = hkcu
         .open_subkey_with_flags(base("*"), KEY_ALL_ACCESS)
         .ok()
-        .and_then(|k| k.get_value::<u32, _>("CudDriveShape").ok())
+        .and_then(|k| k.get_value::<u32, _>("CudBoxShape").ok())
         .map(|v| v == SHAPE)
         .unwrap_or(false);
 

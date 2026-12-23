@@ -24,8 +24,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'apps/desktop-rs/target/menu')
 
 const NEEDED = [
-  ['apps/desktop-rs/target/release/cuddrive.exe', 'cuddrive.exe', 'программа'],
-  ['apps/shell-ext/target/release/cuddrive_shell.dll', 'cuddrive_shell.dll', 'обработчик меню'],
+  ['apps/desktop-rs/target/release/cudbox.exe', 'cudbox.exe', 'программа'],
+  ['apps/shell-ext/target/release/cudbox_shell.dll', 'cudbox_shell.dll', 'обработчик меню'],
 ]
 
 await mkdir(join(out, 'Assets'), { recursive: true })

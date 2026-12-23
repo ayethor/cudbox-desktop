@@ -47,7 +47,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Внутри всегда одна и та же учётная запись `WDAGUtilityAccount` — так
 /// устроена сама Windows Sandbox, и путь предсказуем.
-const INSIDE: &str = r"C:\Users\WDAGUtilityAccount\Desktop\CudDrive";
+const INSIDE: &str = r"C:\Users\WDAGUtilityAccount\Desktop\CudBox";
 /// Куда содержимое копируется перед запуском, чтобы программа могла писать.
 const WORK: &str = r"C:\Users\WDAGUtilityAccount\Desktop\Работа";
 

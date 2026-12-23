@@ -21,11 +21,11 @@ use wry::WebViewBuilder;
   лезет в интернет, не работает в поезде, спотыкается о корпоративный прокси и
   однажды скачивает не то. Два мегабайта того стоят.
 */
-pub const PAYLOAD_EXE: &[u8] = include_bytes!("../payload/cuddrive.exe");
-pub const PAYLOAD_DLL: &[u8] = include_bytes!("../payload/cuddrive_shell.dll");
+pub const PAYLOAD_EXE: &[u8] = include_bytes!("../payload/cudbox.exe");
+pub const PAYLOAD_DLL: &[u8] = include_bytes!("../payload/cudbox_shell.dll");
 pub const PAYLOAD_MANIFEST: &[u8] = include_bytes!("../payload/AppxManifest.xml");
-pub const PAYLOAD_MSIX: &[u8] = include_bytes!("../payload/CudDrive.msix");
-pub const PAYLOAD_CERT: &[u8] = include_bytes!("../payload/cuddrive.cer");
+pub const PAYLOAD_MSIX: &[u8] = include_bytes!("../payload/CudBox.msix");
+pub const PAYLOAD_CERT: &[u8] = include_bytes!("../payload/cudbox.cer");
 pub const PAYLOAD_LOGO44: &[u8] = include_bytes!("../payload/Assets/Square44x44Logo.png");
 pub const PAYLOAD_LOGO150: &[u8] = include_bytes!("../payload/Assets/Square150x150Logo.png");
 pub const PAYLOAD_LOGO50: &[u8] = include_bytes!("../payload/Assets/StoreLogo.png");
@@ -56,6 +56,30 @@ fn main() -> wry::Result<()> {
     */
     if std::env::args().any(|a| a == "--uninstall") {
         let _ = steps::remove_all();
+        return Ok(());
+    }
+
+    // Тихая установка: `CudBox-Setup.exe --install` (и `--no-menu`, чтобы не
+    // поднимать запрос администратора ради пункта меню).
+    if std::env::args().any(|a| a == "--install") {
+        let wish = steps::Wish {
+            desktop: false,
+            autostart: true,
+            menu: !std::env::args().any(|a| a == "--no-menu"),
+        };
+        steps::retire_old();
+        let to = steps::home();
+        if let Err(why) = steps::lay_out(&to) {
+            eprintln!("{why}");
+            std::process::exit(1);
+        }
+        let exe = to.join("cudbox.exe");
+        let _ = steps::shortcut(&steps::start_menu(), &exe, "Облако, которое Windows видит как диск");
+        let _ = steps::autostart(wish.autostart, &exe);
+        let _ = steps::register(&to, env!("CARGO_PKG_VERSION"));
+        if wish.menu {
+            let _ = steps::menu(&to);
+        }
         return Ok(());
     }
 
@@ -127,7 +151,7 @@ fn main() -> wry::Result<()> {
                 Command::Close => *control_flow = ControlFlow::Exit,
 
                 Command::Launch => {
-                    let exe = steps::home().join("cuddrive.exe");
+                    let exe = steps::home().join("cudbox.exe");
                     let _ = std::process::Command::new(exe).spawn();
                     *control_flow = ControlFlow::Exit;
                 }
@@ -164,7 +188,7 @@ fn main() -> wry::Result<()> {
 fn install(wish: steps::Wish, say: tao::event_loop::EventLoopProxy<Command>) {
     let mut state: HashMap<&str, &str> = HashMap::new();
     let to = steps::home();
-    let exe = to.join("cuddrive.exe");
+    let exe = to.join("cudbox.exe");
 
     let tell = |state: &HashMap<&str, &str>, note: &str| {
         let js = format!(
@@ -177,6 +201,8 @@ fn install(wish: steps::Wish, say: tao::event_loop::EventLoopProxy<Command>) {
 
     // --- файлы -------------------------------------------------------------
     state.insert("files", "now");
+    tell(&state, "Убираем прежнюю версию…");
+    steps::retire_old();
     tell(&state, "Кладём программу на диск…");
     if let Err(why) = steps::lay_out(&to) {
         state.insert("files", "bad");

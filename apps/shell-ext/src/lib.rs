@@ -196,7 +196,7 @@ impl IExplorerCommand_Impl for Leaf_Impl {
         let exe = match exe_path() {
             Some(e) => e,
             None => {
-                log(&format!("{}: не нашли cuddrive.exe ни рядом с собой, ни в реестре", self.verb));
+                log(&format!("{}: не нашли cudbox.exe ни рядом с собой, ни в реестре", self.verb));
                 return Err(E_FAIL.into());
             }
         };
@@ -402,7 +402,7 @@ fn log(line: &str) {
     let Some(dir) = std::env::var_os("LOCALAPPDATA") else {
         return;
     };
-    let path = std::path::Path::new(&dir).join("CudDrive").join("shell.log");
+    let path = std::path::Path::new(&dir).join("CudBox").join("shell.log");
     let _ = std::fs::create_dir_all(path.parent().unwrap());
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(f, "{line}");
@@ -480,7 +480,7 @@ fn self_path() -> Option<String> {
 /// ещё указывать на путь, записанный прошлой версией.
 fn exe_path() -> Option<String> {
     if let Some(dll) = self_path() {
-        for name in ["cuddrive.exe", "cloudmi.exe"] {
+        for name in ["cudbox.exe", "cuddrive.exe", "cloudmi.exe"] {
             let near = std::path::Path::new(&dll).with_file_name(name);
             if near.exists() {
                 return Some(near.to_string_lossy().to_string());
@@ -495,7 +495,7 @@ fn exe_from_registry() -> Option<String> {
 
     // Оба ключа: новый пишет текущая версия, старый остался у машин, что
     // обновились поверх прошлой. Значение одно и то же, стоит проверить оба.
-    for key in ["Software\\CudDrive\0", "Software\\CloudMi\0"] {
+    for key in ["Software\\CudBox\0", "Software\\CudDrive\0", "Software\\CloudMi\0"] {
         let name: Vec<u16> = key.encode_utf16().collect();
         let mut buf = [0u16; 1024];
         let mut size = (buf.len() * 2) as u32;

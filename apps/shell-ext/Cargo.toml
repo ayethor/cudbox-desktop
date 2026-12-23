@@ -1,5 +1,5 @@
 [package]
-name = "cuddrive-shell"
+name = "cudbox-shell"
 version = "0.1.0"
 edition = "2021"
 description = "CudBox — пункт в верхнем меню проводника Windows 11"
