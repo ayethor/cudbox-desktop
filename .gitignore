@@ -1,0 +1,7 @@
+target/
+payload/
+node_modules/
+*.exe
+*.pdb
+*.log
+.DS_Store

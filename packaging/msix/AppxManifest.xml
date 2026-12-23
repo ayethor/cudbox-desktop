@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Разреженный пакет: тонкая регистрация поверх обычной программы.
+
+  Обычный MSIX перекладывает всё приложение внутрь себя и запускает его в
+  контейнере. Нам это не нужно и вредно: программа работает с дисками, следит
+  за папками и поднимает том — контейнер ей мешает во всём. Разреженный пакет
+  (uap10:AllowExternalContent) регистрирует **только объявления** — здесь
+  единственное, ради чего он и заведён: COM-обработчик верхнего меню Windows 11.
+  Сами файлы остаются лежать там, куда их поставили.
+
+  Верхний этаж меню — короткий, с крупными значками — читает только такие
+  объявления. Ни ключом реестра, ни настройкой туда не попасть: это решение
+  Microsoft, и обойти его нечем.
+
+  Пакет можно не подписывать: при включённом режиме разработчика Windows
+  регистрирует и неподписанный. Для магазина понадобится подпись, но это
+  отдельный разговор и отдельные деньги.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap10 desktop4 desktop5 com rescap">
+
+  <Identity
+    Name="CudDrive.ShellMenu"
+    Publisher="CN=CudDrive"
+    Version="1.0.0.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>CudBox</DisplayName>
+    <PublisherDisplayName>CudBox</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- Файлы лежат снаружи пакета, а не внутри. Это и делает его разреженным. -->
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Dependencies>
+    <!--
+      Нижняя граница — Windows 11: до неё верхнего этажа меню просто не было,
+      и объявлять поддержку того, чего там нет, значит обещать несбыточное.
+    -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26200.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="ru-RU" />
+  </Resources>
+
+  <Applications>
+    <Application
+      Id="CudDrive"
+      Executable="cuddrive.exe"
+      uap10:TrustLevel="mediumIL"
+      uap10:RuntimeBehavior="win32App">
+
+      <uap:VisualElements
+        DisplayName="CudBox"
+        Description="Облако, которое Windows считает диском"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        AppListEntry="none" />
+
+      <Extensions>
+        <!--
+          Сам обработчик. `SurrogateServer` — значит библиотеку грузит не наш
+          процесс, а тот, кто её попросил: проводник. Поэтому в ней и нельзя
+          ни думать долго, ни ходить в сеть.
+        -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="CudBox Shell">
+              <com:Class
+                Id="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11"
+                Path="cuddrive_shell.dll"
+                ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+
+        <!--
+          Где показывать. `*` — любой файл, `Directory` — папка.
+
+          По пустому месту внутри папки (`Background`) не показываем: щелчок
+          туда — это про «создать», а не «сделать что-то с этим».
+        -->
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="CudDriveFile" Clsid="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="CudDriveDir" Clsid="7B1C9A40-5E83-4C17-9F2D-6A4E0D3B8C11" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!--
+      Полное доверие: программа снаружи контейнера и работает с настоящими
+      дисками. Разреженный пакет без этого не имеет смысла — он и заведён,
+      чтобы обычная программа получила одну возможность, а не наоборот.
+    -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

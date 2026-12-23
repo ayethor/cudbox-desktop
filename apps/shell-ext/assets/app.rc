@@ -1,0 +1,6 @@
+// Собирается scripts/build-menu-icons.mjs — руками не править.
+1 ICON "cuddrive.ico"
+2 ICON "menu-upload.ico"
+3 ICON "menu-link.ico"
+4 ICON "menu-sync.ico"
+5 ICON "menu-shield.ico"

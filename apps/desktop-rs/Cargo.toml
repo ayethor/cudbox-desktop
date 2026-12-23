@@ -1,0 +1,57 @@
+[package]
+name = "cuddrive"
+version = "0.1.0"
+edition = "2021"
+description = "CudBox — облачный диск"
+
+[dependencies]
+tao = "0.35"
+wry = "0.56"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+# Системные окна выбора файлов и папок. Своё такое окно — это неделя работы
+# и чужие привычки: люди умеют пользоваться тем, что рисует Windows.
+rfd = "0.15"
+# Значок в трее: программа не закрывается по крестику, а уходит в фон, и без
+# значка человеку нечем её оттуда достать.
+tray-icon = "0.19"
+# Слежение за папками силами системы (ReadDirectoryChangesW), а не опросом.
+# Опрос рабочего стола с тысячей файлов каждые десять секунд — ровно та трата
+# чужого процессора, ради которой фоновый режим и затевался.
+notify = "8"
+notify-debouncer-full = "0.5"
+# Отправка файлов из самой программы. Пока их отправляла страница, копия
+# делалась только с открытым окном — то есть не делалась.
+ureq = { version = "3", features = ["json"] }
+# Проверка скачанного помощника по контрольной сумме. Уже в дереве зависимостей,
+# своим пунктом только для того, чтобы вызов из drive.rs был честным импортом.
+sha2 = "0.10"
+# Пункт в меню проводника по правой кнопке. Реестр правится напрямую, а не
+# через `reg.exe`: запуск консольной программы из окна без консоли мигает
+# чёрным окном на каждой установке.
+winreg = "0.55"
+# Ровно одна нужда: где кончается рабочий стол. Уведомление в углу, положенное
+# по размеру экрана, а не по свободному месту, наполовину уезжает под панель
+# задач — и тем вернее, чем крупнее у человека масштаб.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Graphics_Dwm",
+  "Win32_UI_Shell",
+] }
+
+[build-dependencies]
+# Иконка внутрь самого файла программы: её показывает проводник и ярлык.
+embed-resource = "3"
+
+[profile.release]
+# The program is a window around a service; nothing in it is hot enough to
+# justify a fat binary. These four lines take it from megabytes of debug
+# scaffolding down to something a person will actually download.
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
