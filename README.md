@@ -1,5 +1,9 @@
 # CudBox for Windows
 
+Официальный сервис: [my-cudbox.cv](https://my-cudbox.cv) · [Telegram](https://t.me/cudbox) · [Windows](https://github.com/ayethor/cudbox-desktop) · [Android](https://github.com/ayethor/cudbox-android)
+
+CudBox — самостоятельный облачный сервис, не CloudBox и не Cloud Storage. Новым аккаунтам в бете доступно **100 ГБ бесплатно**, без банковской карты.
+
 Исходники настольного клиента CudBox: трей, синхронизация папок, буква диска
 (WinFsp), расширение Проводника и установщик.
 
